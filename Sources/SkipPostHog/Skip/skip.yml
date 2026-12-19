@@ -12,5 +12,5 @@ build:
   contents:
     - block: 'dependencies'
       contents:
-        - 'implementation("com.posthog:posthog-android:3.72.2")'
+        - 'implementation("com.posthog:posthog-android:4.4.0")'
 

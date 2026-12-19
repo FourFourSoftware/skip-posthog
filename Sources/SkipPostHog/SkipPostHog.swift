@@ -9,7 +9,7 @@ import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import com.posthog.FeatureFlagResult
 import com.posthog.PersonProfiles
-import com.posthog.PostHogOnFeatureFlags
+import com.posthog.PostHogFeatureFlagsCallback
 #else
 import PostHog
 #endif
@@ -180,9 +180,9 @@ public class PostHogSDK {
 
     public func getFeatureFlagPayload(_ featureFlag: String) -> Any? {
         #if !SKIP
-        PostHog.PostHogSDK.shared.getFeatureFlagPayload(featureFlag)
+        PostHog.PostHogSDK.shared.getFeatureFlagResult(featureFlag, sendFeatureFlagEvent: false)?.payload
         #else
-        PostHog.getFeatureFlagPayload(featureFlag)
+        PostHog.getFeatureFlagResult(key: featureFlag, sendFeatureFlagEvent: false)?.payload
         #endif
     }
 
@@ -256,9 +256,10 @@ public class PostHogSDK {
     /// Reload feature flags from the server with a completion callback.
     public func reloadFeatureFlags(_ callback: @escaping () -> Void) {
         #if !SKIP
-        PostHog.PostHogSDK.shared.reloadFeatureFlags(callback)
+        nonisolated(unsafe) let callback = callback
+        PostHog.PostHogSDK.shared.reloadFeatureFlags { _ in callback() }
         #else
-        PostHog.reloadFeatureFlags(onFeatureFlags: PostHogOnFeatureFlags { callback() })
+        PostHog.reloadFeatureFlags(onFeatureFlags: PostHogFeatureFlagsCallback { _ in callback() })
         #endif
     }
 
@@ -267,8 +268,7 @@ public class PostHogSDK {
         #if SKIP
         PostHog.isFeatureEnabled(key: featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent)
         #else
-        // The sendFeatureFlagEvent overload may not be available in all iOS SDK versions
-        PostHog.PostHogSDK.shared.isFeatureEnabled(featureFlag)
+        PostHog.PostHogSDK.shared.isFeatureEnabled(featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent)
         #endif
     }
 
@@ -277,8 +277,7 @@ public class PostHogSDK {
         #if SKIP
         PostHog.getFeatureFlag(key: featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent)
         #else
-        // The sendFeatureFlagEvent overload may not be available in all iOS SDK versions
-        PostHog.PostHogSDK.shared.getFeatureFlag(featureFlag)
+        PostHog.PostHogSDK.shared.getFeatureFlag(featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent)
         #endif
     }
 
@@ -288,12 +287,8 @@ public class PostHogSDK {
         guard let result = PostHog.getFeatureFlagResult(key: featureFlag) else { return nil }
         return PostHogFeatureFlagResult(result)
         #else
-        let flagValue = PostHog.PostHogSDK.shared.getFeatureFlag(featureFlag)
-        guard flagValue != nil else { return nil }
-        let enabled = PostHog.PostHogSDK.shared.isFeatureEnabled(featureFlag)
-        let variant = flagValue as? String
-        let payload = PostHog.PostHogSDK.shared.getFeatureFlagPayload(featureFlag)
-        return PostHogFeatureFlagResult(key: featureFlag, enabled: enabled, variant: variant, payload: payload)
+        guard let result = PostHog.PostHogSDK.shared.getFeatureFlagResult(featureFlag) else { return nil }
+        return PostHogFeatureFlagResult(key: result.key, enabled: result.enabled, variant: result.variant, payload: result.payload)
         #endif
     }
 
@@ -303,8 +298,8 @@ public class PostHogSDK {
         guard let result = PostHog.getFeatureFlagResult(key: featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent) else { return nil }
         return PostHogFeatureFlagResult(result)
         #else
-        // Fallback: sendFeatureFlagEvent not available on all iOS SDK versions
-        return getFeatureFlagResult(featureFlag)
+        guard let result = PostHog.PostHogSDK.shared.getFeatureFlagResult(featureFlag, sendFeatureFlagEvent: sendFeatureFlagEvent) else { return nil }
+        return PostHogFeatureFlagResult(key: result.key, enabled: result.enabled, variant: result.variant, payload: result.payload)
         #endif
     }
 
@@ -484,19 +479,19 @@ public class PostHogConfig {
     let platformValue: PostHogAndroidConfig
     #endif
 
-    public init(apiKey: String) {
+    public init(projectToken: String) {
         #if !SKIP
-        self.platformValue = PostHog.PostHogConfig(apiKey: apiKey)
+        self.platformValue = PostHog.PostHogConfig(projectToken: projectToken)
         #else
-        self.platformValue = PostHogAndroidConfig(apiKey: apiKey)
+        self.platformValue = PostHogAndroidConfig(projectToken: projectToken)
         #endif
     }
 
-    public init(apiKey: String, host: String) {
+    public init(projectToken: String, host: String) {
         #if !SKIP
-        self.platformValue = PostHog.PostHogConfig(apiKey: apiKey, host: host)
+        self.platformValue = PostHog.PostHogConfig(projectToken: projectToken, host: host)
         #else
-        self.platformValue = PostHogAndroidConfig(apiKey: apiKey, host: host)
+        self.platformValue = PostHogAndroidConfig(projectToken: projectToken, host: host)
         #endif
     }
 
@@ -508,8 +503,8 @@ public class PostHogConfig {
         #endif
     }
 
-    public var apiKey: String {
-        self.platformValue.apiKey
+    public var projectToken: String {
+        self.platformValue.projectToken
     }
 
     public var flushAt: Int {
@@ -616,24 +611,6 @@ public class PostHogConfig {
             self.platformValue.preloadFeatureFlags = newValue
             #else
             self.platformValue.preloadFeatureFlags = newValue
-            #endif
-        }
-    }
-
-    public var remoteConfig: Bool {
-        get {
-            #if !SKIP
-            self.platformValue.remoteConfig
-            #else
-            self.platformValue.remoteConfig
-            #endif
-        }
-
-        set {
-            #if !SKIP
-            self.platformValue.remoteConfig = newValue
-            #else
-            self.platformValue.remoteConfig = newValue
             #endif
         }
     }
@@ -813,29 +790,6 @@ public class PostHogConfig {
             self.platformValue.sessionReplay = newValue
             #elseif os(iOS)
             self.platformValue.sessionReplay = newValue
-            #endif
-        }
-    }
-
-    /// Capture replay frames as masked screenshots instead of wireframes.
-    /// Required for SwiftUI (iOS) and Jetpack Compose (Android), which the
-    /// wireframe recorder cannot capture.
-    public var sessionReplayScreenshotMode: Bool {
-        get {
-            #if SKIP
-            self.platformValue.sessionReplayConfig.screenshot
-            #elseif os(iOS)
-            self.platformValue.sessionReplayConfig.screenshotMode
-            #else
-            false
-            #endif
-        }
-
-        set {
-            #if SKIP
-            self.platformValue.sessionReplayConfig.screenshot = newValue
-            #elseif os(iOS)
-            self.platformValue.sessionReplayConfig.screenshotMode = newValue
             #endif
         }
     }

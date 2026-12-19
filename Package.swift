@@ -12,7 +12,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://source.skip.tools/skip.git", from: "1.0.0"),
         .package(url: "https://source.skip.tools/skip-foundation.git", from: "1.0.0"),
-        .package(url: "https://github.com/PostHog/posthog-ios.git", from: "3.0.0")
+        .package(url: "https://github.com/PostHog/posthog-ios.git", from: "4.6.0")
 
     ],
     targets: [

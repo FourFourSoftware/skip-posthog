@@ -33,7 +33,7 @@ Initialize PostHog when your app starts:
 import SkipPostHog
 
 PostHogSDK.shared.setup(
-    PostHogConfig(apiKey: "phc_your_project_api_key")
+    PostHogConfig(projectToken: "phc_your_project_api_key")
 )
 ```
 
@@ -41,14 +41,14 @@ For self-hosted instances:
 
 ```swift
 PostHogSDK.shared.setup(
-    PostHogConfig(apiKey: "phc_your_project_api_key", host: "https://your-posthog-instance.com")
+    PostHogConfig(projectToken: "phc_your_project_api_key", host: "https://your-posthog-instance.com")
 )
 ```
 
 ### Advanced Configuration
 
 ```swift
-let config = PostHogConfig(apiKey: "phc_your_project_api_key")
+let config = PostHogConfig(projectToken: "phc_your_project_api_key")
 
 // Event batching
 config.flushAt = 20                          // Send after 20 events
@@ -352,7 +352,7 @@ PostHogSDK.shared.debug(true)
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `apiKey` | `String` | — | Your PostHog project API key |
+| `projectToken` | `String` | — | Your PostHog project token |
 | `host` | `URL` | PostHog Cloud | Custom host URL |
 | `flushAt` | `Int` | 20 | Events before auto-flush |
 | `maxQueueSize` | `Int` | 1000 | Maximum queued events |
@@ -383,7 +383,7 @@ PostHogSDK.shared.debug(true)
 > - `isSessionActive()` on iOS is approximated by checking if a session ID exists.
 > - `flushIntervalSeconds` is `TimeInterval` (Double) on iOS but `Int` on Android. Fractional seconds are truncated on Android.
 > - Session replay and surveys may require additional setup on each platform. See the [PostHog session replay docs](https://posthog.com/docs/session-replay) and [surveys docs](https://posthog.com/docs/surveys).
-> - `remoteConfig` is deprecated in newer PostHog SDK versions and is now always enabled.
+> - `remoteConfig` was removed in PostHog SDK 4.x; remote config is always loaded.
 
 ## Building
 

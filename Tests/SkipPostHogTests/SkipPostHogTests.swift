@@ -10,7 +10,7 @@ let logger: Logger = Logger(subsystem: "SkipPostHog", category: "Tests")
 @available(macOS 13, *)
 final class SkipPostHogTests: XCTestCase {
     func testSkipPostHog() throws {
-        PostHogSDK.shared.setup(PostHogConfig(apiKey: ""))
+        PostHogSDK.shared.setup(PostHogConfig(projectToken: ""))
     }
 
     // MARK: - API Surface Validation Tests
@@ -20,16 +20,16 @@ final class SkipPostHogTests: XCTestCase {
     func testPostHogConfigAPI() throws {
         if false {
             // Initializers
-            let config1 = PostHogConfig(apiKey: "test-key")
-            let config2 = PostHogConfig(apiKey: "test-key", host: "https://eu.posthog.com")
+            let config1 = PostHogConfig(projectToken: "test-key")
+            let config2 = PostHogConfig(projectToken: "test-key", host: "https://eu.posthog.com")
 
             // Read-only properties
-            let _: String = config1.apiKey
+            let _: String = config1.projectToken
             let _: URL = config1.host
             let _ = config2
 
             // Read-write properties
-            var config = PostHogConfig(apiKey: "key")
+            var config = PostHogConfig(projectToken: "key")
             config.flushAt = 10
             let _: Int = config.flushAt
 
@@ -47,9 +47,6 @@ final class SkipPostHogTests: XCTestCase {
 
             config.preloadFeatureFlags = false
             let _: Bool = config.preloadFeatureFlags
-
-            config.remoteConfig = false
-            let _: Bool = config.remoteConfig
 
             config.captureApplicationLifecycleEvents = false
             let _: Bool = config.captureApplicationLifecycleEvents
@@ -90,7 +87,7 @@ final class SkipPostHogTests: XCTestCase {
             let sdk = PostHogSDK.shared
 
             // Setup and lifecycle
-            sdk.setup(PostHogConfig(apiKey: "key"))
+            sdk.setup(PostHogConfig(projectToken: "key"))
             sdk.close()
             sdk.flush()
 
@@ -288,7 +285,7 @@ final class SkipPostHogTests: XCTestCase {
 
     func testPostHogConfigElementInteractions() throws {
         if false {
-            let config = PostHogConfig(apiKey: "test-key")
+            let config = PostHogConfig(projectToken: "test-key")
             config.captureElementInteractions = true
             let _: Bool = config.captureElementInteractions
         }
